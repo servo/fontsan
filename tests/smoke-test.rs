@@ -23,10 +23,10 @@ static NOT_A_FONT: &'static [u8] = br#"
 
 #[test]
 fn font_ok() {
-    assert!(fontsan::process(FIRA_SANS).is_ok());
+    assert!(fontsan::process(FIRA_SANS, &|_| fontsan::TableAction::Default).is_ok());
 }
 
 #[test]
 fn reject_nonsense() {
-    assert!(fontsan::process(NOT_A_FONT).is_err());
+    assert!(fontsan::process(NOT_A_FONT, &|_| fontsan::TableAction::Default).is_err());
 }

@@ -7,10 +7,12 @@
 
 #include "opentype-sanitiser.h"
 
+
 extern "C" {
     int RustOTSStream_WriteRaw(void *stream, const void *data, size_t length);
     int RustOTSStream_Seek(void *stream, off_t position);
     off_t RustOTSStream_Tell(void *stream);
+    int RustOTSContext_GetTableAction(void *context, uint32_t tag);
 }
 
 class RustOTSStream : public ots::OTSStream {
@@ -38,9 +40,21 @@ private:
     void *stream; // pointer to Rust object
 };
 
-extern "C" int RustOTS_Process(void *dest, const uint8_t *data, size_t length) {
-    RustOTSStream stream(dest);
-    ots::OTSContext context;
+class RustOTSContext : public ots::OTSContext {
+public:
+    RustOTSContext(void *context) : context(context) { }
 
+    virtual ots::TableAction GetTableAction(uint32_t tag) {
+        return static_cast<ots::TableAction>(RustOTSContext_GetTableAction(context, tag));
+    }
+
+private:
+    void *context; // pointer to Rust object
+};
+
+
+extern "C" int RustOTS_Process(void *contextPtr, void *streamPtr, const uint8_t *data, size_t length) {
+    RustOTSStream stream(streamPtr);
+    RustOTSContext context(contextPtr);
     return context.Process(&stream, data, length);
 }
