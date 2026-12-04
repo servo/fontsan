@@ -25,6 +25,20 @@ use std::{convert, fmt, io};
 #[link(name = "ots_glue", kind = "static")]
 extern "C" {}
 
+/// An action to take with a font table.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub enum TableAction {
+    /// Use OTS's default action for that table
+    Default = 0,
+    /// Sanitize the table, potentially dropping it
+    Sanitize = 1,
+    /// Serialize the table unchanged
+    Passthru = 2,
+    /// Drop the table
+    Drop = 3,
+}
+
 /// Errors that can occur when sanitising a font.
 #[derive(Debug)]
 pub enum Error {
@@ -53,7 +67,11 @@ impl convert::From<io::Error> for Error {
 
 /// Sanitise a font file, writing the result to `output`.
 #[inline]
-pub fn process_and_write<W>(output: &mut W, font_data: &[u8]) -> Result<(), Error>
+pub fn process_and_write<W>(
+    output: &mut W,
+    font_data: &[u8],
+    table_action_callback: &dyn Fn(u32) -> TableAction,
+) -> Result<(), Error>
 where
     W: io::Write + io::Seek,
 {
@@ -61,8 +79,17 @@ where
         wr: output,
         error: None,
     };
+    let context = ffi::RustOTSContext {
+        table_action_callback,
+    };
+
     unsafe {
-        if 0 == ffi::RustOTS_Process(&mut stream, font_data.as_ptr(), font_data.len() as size_t) {
+        if 0 == ffi::RustOTS_Process(
+            &context,
+            &mut stream,
+            font_data.as_ptr(),
+            font_data.len() as size_t,
+        ) {
             return Err(Error::InvalidFont);
         }
     }
@@ -74,9 +101,12 @@ where
 
 /// Convenience wrapper for `process_and_write` which writes the result to memory.
 #[inline]
-pub fn process(font_data: &[u8]) -> Result<Vec<u8>, Error> {
+pub fn process(
+    font_data: &[u8],
+    table_action_callback: &dyn Fn(u32) -> TableAction,
+) -> Result<Vec<u8>, Error> {
     let mut out = io::Cursor::new(vec![]);
-    process_and_write(&mut out, font_data)?;
+    process_and_write(&mut out, font_data, table_action_callback)?;
     Ok(out.into_inner())
 }
 

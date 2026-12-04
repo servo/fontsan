@@ -8,6 +8,8 @@ use std::slice;
 
 use libc::{c_int, off_t, size_t};
 
+use crate::TableAction;
+
 pub trait Wr: Write + Seek {}
 impl<T> Wr for T where T: Write + Seek {}
 
@@ -18,7 +20,12 @@ pub struct RustOTSStream<'a> {
 
 #[allow(improper_ctypes)]
 extern "C" {
-    pub fn RustOTS_Process(stream: *mut RustOTSStream, data: *const u8, len: size_t) -> c_int;
+    pub fn RustOTS_Process(
+        context: *const RustOTSContext,
+        stream: *mut RustOTSStream,
+        data: *const u8,
+        len: size_t,
+    ) -> c_int;
 }
 
 #[no_mangle]
@@ -56,4 +63,16 @@ pub unsafe extern "C" fn RustOTSStream_Tell(stream: *mut RustOTSStream) -> off_t
         }
         Ok(p) => p as off_t,
     }
+}
+
+pub struct RustOTSContext<'a> {
+    pub table_action_callback: &'a dyn Fn(u32) -> TableAction,
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn RustOTSContext_GetTableAction(
+    context: *const RustOTSContext,
+    tag: u32,
+) -> c_int {
+    ((*context).table_action_callback)(tag) as c_int
 }

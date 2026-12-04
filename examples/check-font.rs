@@ -12,7 +12,7 @@ fn main() {
     let mut input = vec![];
     io::stdin().read_to_end(&mut input).unwrap();
 
-    match fontsan::process(&input) {
+    match fontsan::process(&input, &|_| fontsan::TableAction::Default) {
         Ok(output) => println!("ok, result is {} bytes", output.len()),
         Err(_) => {
             println!("there's something fishy about this font!");
